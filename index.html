@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Openfield Board</title>
+  <style>
+    :root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; background: #f5f7f4; color: #20352c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #164a3a; color: white; padding: 1.5rem max(1rem, calc((100vw - 1100px) / 2)); }
+    h1 { margin: 0; font-size: 1.8rem; }
+    header p { margin: .3rem 0 0; color: #d5e9de; }
+    main { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; flex-wrap: wrap; gap: .7rem; margin-bottom: 1.5rem; }
+    input { font: inherit; padding: .7rem .8rem; border: 1px solid #b9cbc0; border-radius: .5rem; background: white; }
+    #title { flex: 2 1 240px; }
+    #detail { flex: 3 1 300px; }
+    button { font: inherit; cursor: pointer; border: 0; border-radius: .5rem; padding: .7rem 1rem; background: #267455; color: white; }
+    button:hover { background: #19593f; }
+    .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .column { min-height: 240px; background: #e9efea; padding: 1rem; border-radius: .8rem; }
+    h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+    .task { background: white; padding: 1rem; border: 1px solid #d1ddd3; border-radius: .6rem; margin-bottom: .75rem; box-shadow: 0 2px 6px #173d2510; }
+    .task strong { display: block; overflow-wrap: anywhere; }
+    .task p { margin: .3rem 0 1rem; color: #526559; overflow-wrap: anywhere; }
+    .actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .actions button { font-size: .85rem; padding: .35rem .6rem; }
+    .actions .delete { background: #a23c3c; }
+    .empty { color: #61766a; }
+    footer { margin-top: 2rem; color: #61766a; font-size: .9rem; }
+    @media (max-width: 700px) { .board { grid-template-columns: 1fr; } .column { min-height: 120px; } }
+  </style>
+</head>
+<body>
+  <header><h1>Openfield Board</h1><p>A small task board that stays in your browser.</p></header>
+  <main>
+    <form id="add-form">
+      <input id="title" maxlength="100" required placeholder="Task title" aria-label="Task title">
+      <input id="detail" maxlength="300" placeholder="Optional details" aria-label="Optional details">
+      <button type="submit">Add task</button>
+    </form>
+    <div class="board" id="board"></div>
+    <footer>Tasks are stored locally in this browser. Clearing browser data will remove them.</footer>
+  </main>
+  <script>
+    const key = 'openfield-board-v1';
+    const columns = ['To do', 'In progress', 'Done'];
+    let tasks;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || '[]');
+      tasks = Array.isArray(saved) ? saved.filter(task => task && typeof task.title === 'string' && columns.includes(task.status)) : [];
+    } catch { tasks = []; }
+
+    function save() { localStorage.setItem(key, JSON.stringify(tasks)); }
+
+    function render() {
+      const board = document.getElementById('board');
+      board.replaceChildren();
+      for (const status of columns) {
+        const column = document.createElement('section');
+        column.className = 'column';
+        const heading = document.createElement('h2');
+        heading.textContent = status;
+        column.append(heading);
+        const members = tasks.filter(task => task.status === status);
+        if (!members.length) {
+          const empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = 'No tasks yet';
+          column.append(empty);
+        }
+        for (const task of members) {
+          const card = document.createElement('article');
+          card.className = 'task';
+          const title = document.createElement('strong');
+          title.textContent = task.title;
+          card.append(title);
+          if (task.detail) {
+            const detail = document.createElement('p');
+            detail.textContent = task.detail;
+            card.append(detail);
+          }
+          const actions = document.createElement('div');
+          actions.className = 'actions';
+          const index = columns.indexOf(status);
+          for (const [label, next] of [['← Back', index - 1], ['Next →', index + 1]]) {
+            if (next < 0 || next >= columns.length) continue;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            button.addEventListener('click', () => { task.status = columns[next]; save(); render(); });
+            actions.append(button);
+          }
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'delete';
+          remove.textContent = 'Delete';
+          remove.addEventListener('click', () => { tasks = tasks.filter(item => item.id !== task.id); save(); render(); });
+          actions.append(remove);
+          card.append(actions);
+          column.append(card);
+        }
+        board.append(column);
+      }
+    }
+
+    document.getElementById('add-form').addEventListener('submit', event => {
+      event.preventDefault();
+      const title = document.getElementById('title');
+      const detail = document.getElementById('detail');
+      tasks.push({ id: crypto.randomUUID(), title: title.value.trim(), detail: detail.value.trim(), status: columns[0] });
+      save(); render(); event.target.reset(); title.focus();
+    });
+    render();
+  </script>
+</body>
+</html>
